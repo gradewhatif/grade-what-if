@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'">
+<title>Grade What-If</title>
+<meta name="claude:search" content="A grade what-if calculator for students. Add courses with weighted categories, type or paste scores, drop lowest scores, and see your current grade, a projected grade from what-if sliders, and the score needed on the final for a target letter grade. Data stays in your own browser, with export and import of a backup."><style>
+:root {
+  --bg: #f5f5f1;
+  --surface: #ffffff;
+  --surface-2: #fafaf7;
+  --ink: #1b1d1f;
+  --muted: #5b6066;
+  --line: #e1e1da;
+  --line-strong: #c9c9c0;
+  --accent: #1d5c4c;
+  --accent-hover: #17493c;
+  --accent-soft: #e6f0ec;
+  --accent-ink: #ffffff;
+  --warn: #8a4a0c;
+  --warn-soft: #fbf1e4;
+  --danger: #a3262a;
+  --danger-soft: #fbeaea;
+  --good: #1f6b3a;
+  --focus: #2b7a65;
+  --shadow: 0 1px 2px rgb(20 24 22 / .05), 0 4px 14px rgb(20 24 22 / .05);
+  --r: 8px;
+  --r-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111315;
+    --surface: #181b1e;
+    --surface-2: #1d2024;
+    --ink: #e9e9e5;
+    --muted: #a3a8ae;
+    --line: #2b2f34;
+    --line-strong: #3b4047;
+    --accent: #72c2a9;
+    --accent-hover: #8fd3bd;
+    --accent-soft: #1b2d28;
+    --accent-ink: #0c1d18;
+    --warn: #e5b276;
+    --warn-soft: #2c2216;
+    --danger: #f0898b;
+    --danger-soft: #2e1a1b;
+    --good: #82cf9c;
+    --focus: #8fd3bd;
+    --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 4px 14px rgb(0 0 0 / .25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111315; --surface: #181b1e; --surface-2: #1d2024; --ink: #e9e9e5; --muted: #a3a8ae;
+  --line: #2b2f34; --line-strong: #3b4047; --accent: #72c2a9; --accent-hover: #8fd3bd; --accent-soft: #1b2d28;
+  --accent-ink: #0c1d18; --warn: #e5b276; --warn-soft: #2c2216; --danger: #f0898b; --danger-soft: #2e1a1b;
+  --good: #82cf9c; --focus: #8fd3bd; --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 4px 14px rgb(0 0 0 / .25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+dialog {
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  padding: var(--s5); width: min(540px, calc(100vw - 32px)); box-shadow: 0 10px 40px rgb(0 0 0 / .25);
+}
+dialog::backdrop { background: rgb(10 12 14 / .45); }
+dialog h2 { font-size: 18px; margin-bottom: var(--s2); }
+dialog p { margin: 0 0 var(--s3); color: var(--muted); font-size: 14px; }
+dialog #askMsg { color: var(--ink); font-size: 15px; }
+dialog textarea.field { min-height: 160px; }
+.dlg-actions { display: flex; gap: var(--s2); justify-content: flex-end; align-items: center; flex-wrap: wrap; margin-top: var(--s4); }
+.dlg-actions .hint { margin-right: auto; }
+.btn.danger-solid { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.btn.danger-solid:hover { filter: brightness(1.08); }
+.dlg-err { color: var(--danger) !important; min-height: 1.2em; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--font);
+  caret-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--accent); color: var(--accent-ink); }
+* { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
+.num, input[type=number], .tnum { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: var(--s2);
+  min-height: 34px; padding: 0 var(--s3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); cursor: pointer; white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.btn:hover { background: var(--surface-2); border-color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+.btn.icon { padding: 0; width: 34px; justify-content: center; }
+.btn.danger:hover { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+.btn.sm { min-height: 28px; padding: 0 var(--s2); font-size: 13px; }
+
+/* Fields */
+.field {
+  min-height: 34px; padding: 0 var(--s2);
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); width: 100%;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field:hover { border-color: var(--muted); }
+.field:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field::placeholder { color: var(--muted); opacity: .8; }
+.field.quiet { border-color: transparent; background: transparent; }
+.field.quiet:hover { border-color: var(--line-strong); }
+.field.quiet:focus { border-color: var(--focus); background: var(--surface); }
+.field.invalid { border-color: var(--danger); }
+select.field { padding-right: var(--s5); }
+textarea.field { padding: var(--s2); min-height: 120px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+input[type=number].field { text-align: right; }
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 80px; cursor: pointer; }
+label.lab { display: block; font-size: 12px; color: var(--muted); margin-bottom: var(--s1); font-weight: 500; }
+
+/* Shell */
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: saturate(1.2) blur(8px);
+}
+.brand { display: flex; align-items: center; gap: var(--s2); font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
+.brand svg { width: 20px; height: 20px; color: var(--accent); }
+.topbar .spacer { flex: 1; }
+.save-state { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.save-state .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.save-state.warn .dot { background: var(--warn); }
+
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s6); max-width: 1240px; margin: 0 auto; padding: var(--s5); }
+.sidebar h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: var(--s1) 0 var(--s3); }
+.course-list { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: 2px; }
+.course-btn {
+  width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2);
+  padding: var(--s2) var(--s3); border-radius: var(--r-sm); border: 1px solid transparent;
+  background: transparent; cursor: pointer; text-align: left;
+}
+.course-btn:hover { background: var(--surface); border-color: var(--line); }
+.course-btn[aria-current="true"] { background: var(--surface); border-color: var(--line-strong); box-shadow: var(--shadow); }
+.sidebar, .course-list li { min-width: 0; }
+.course-btn .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.course-btn .gr { font-size: 13px; color: var(--muted); flex: none; }
+.privacy { margin-top: var(--s5); font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+/* Course header */
+.course-head { display: flex; gap: var(--s4); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--s5); }
+.course-head .title-wrap { flex: 1 1 100%; }
+.course-head .del { margin-left: auto; }
+.course-title { font-size: 26px; font-weight: 650; letter-spacing: -.02em; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); min-height: 44px; }
+.course-head .ctl { width: 150px; }
+
+/* Summary strip */
+.summary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: var(--shadow); margin-bottom: var(--s4);
+}
+.stat { padding: var(--s4) var(--s5); min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--line); }
+.stat .k { font-size: 13px; color: var(--muted); font-weight: 500; }
+.stat .v { display: flex; align-items: baseline; gap: var(--s2); margin: var(--s1) 0 2px; }
+.stat .big { font-size: 32px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+.stat .letter { font-size: 15px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.stat .sub { font-size: 13px; color: var(--muted); }
+.stat.need .big.over { color: var(--danger); }
+.stat.need .big.safe { color: var(--good); }
+
+.notice { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s2) var(--s3); border-radius: var(--r-sm); font-size: 13.5px; margin-bottom: var(--s4); border: 1px solid; }
+.notice.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.notice svg { margin-top: 2px; }
+
+.whatif-all { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); margin-bottom: var(--s6); }
+.whatif-all .txt { font-size: 14px; }
+.whatif-all .txt span { color: var(--muted); font-size: 13px; display: block; }
+.whatif-all .ctl { display: flex; align-items: center; gap: var(--s3); flex: 1 1 260px; }
+.whatif-all output { min-width: 3.5em; text-align: right; font-weight: 600; }
+
+/* Category */
+.cat { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); margin-bottom: var(--s5); overflow: hidden; }
+.cat-head { display: grid; grid-template-columns: minmax(140px, 1fr) 92px 84px 150px auto; gap: var(--s3); align-items: end; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.cat-name { font-weight: 600; font-size: 16px; }
+.cat-stats { display: flex; gap: var(--s5); flex-wrap: wrap; padding: var(--s2) var(--s4); font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.cat-stats b { color: var(--ink); font-weight: 600; }
+.final-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 99px; }
+
+.items { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.items th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: var(--s2) var(--s2); border-bottom: 1px solid var(--line); }
+.items th:first-child, .items td:first-child { padding-left: var(--s4); }
+.items th:last-child, .items td:last-child { padding-right: var(--s3); }
+.items td { padding: 5px var(--s2); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.items tr:last-child td { border-bottom: 0; }
+.items .c-score { width: 190px; }
+.items .c-pct { width: 74px; text-align: right; }
+.items .c-what { width: 230px; }
+.items .c-del { width: 46px; }
+.score-pair { display: flex; align-items: center; gap: 6px; }
+.score-pair input { width: 78px; }
+.score-pair .sl { color: var(--muted); }
+.pct-cell { font-weight: 500; }
+.item-row.dropped .pct-cell, .item-row.dropped .item-name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 99px; margin-left: 6px; text-decoration: none; vertical-align: 1px; }
+.tag.drop { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+.tag.up { background: var(--warn-soft); color: var(--warn); }
+.what { display: flex; align-items: center; gap: var(--s2); }
+.what input[type=number] { width: 64px; }
+.what .pct-sign { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); }
+.empty-items { padding: var(--s4); color: var(--muted); font-size: 14px; }
+
+.cat-foot { display: flex; gap: var(--s2); flex-wrap: wrap; padding: var(--s2) var(--s3); border-top: 1px solid var(--line); }
+.paste { padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--line); background: var(--surface-2); }
+.paste p { margin: 0 0 var(--s2); font-size: 13px; color: var(--muted); max-width: 70ch; }
+.paste .row { display: flex; gap: var(--s2); margin-top: var(--s2); align-items: center; flex-wrap: wrap; }
+.paste .msg { font-size: 13px; }
+.paste .msg.err { color: var(--danger); }
+.paste .msg.ok { color: var(--good); }
+
+.add-cat { border: 1px dashed var(--line-strong); border-radius: var(--r); padding: var(--s4); }
+.add-cat h3 { font-size: 15px; margin-bottom: var(--s3); }
+.add-cat .row { display: grid; grid-template-columns: minmax(140px, 1fr) 110px auto; gap: var(--s3); align-items: end; }
+.quick { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); align-items: center; font-size: 13px; color: var(--muted); }
+
+details.settings { margin-bottom: var(--s5); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+details.settings summary { cursor: pointer; padding: var(--s3) var(--s4); font-size: 14px; font-weight: 500; list-style: none; display: flex; align-items: center; gap: var(--s2); border-radius: var(--r); }
+details.settings summary::-webkit-details-marker { display: none; }
+details.settings summary svg { transition: transform .2s cubic-bezier(.2,.8,.2,1); color: var(--muted); }
+details.settings[open] summary svg { transform: rotate(90deg); }
+details.settings summary:hover { background: var(--surface-2); }
+.settings-body { padding: 0 var(--s4) var(--s4); display: grid; gap: var(--s4); }
+.scale-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--s2); }
+.scale-grid .cell { display: flex; align-items: center; gap: 6px; }
+.scale-grid .cell span { width: 24px; font-weight: 600; font-size: 13px; }
+.settings-row { display: flex; gap: var(--s3); flex-wrap: wrap; align-items: end; }
+.settings-row > div { min-width: 200px; }
+.hint { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+.empty { max-width: 520px; margin: var(--s7) auto; text-align: center; }
+.empty h1 { font-size: 24px; letter-spacing: -.02em; margin-bottom: var(--s2); }
+.empty p { color: var(--muted); margin: 0 0 var(--s5); }
+.empty .row { display: flex; gap: var(--s2); justify-content: center; flex-wrap: wrap; }
+
+.toast { position: fixed; bottom: var(--s5); left: 50%; transform: translate(-50%, 12px); opacity: 0; background: var(--ink); color: var(--bg); padding: var(--s2) var(--s4); border-radius: var(--r-sm); font-size: 14px; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1); box-shadow: var(--shadow); z-index: 10; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; gap: var(--s4); padding: var(--s4); }
+  .course-list { display: flex; overflow-x: auto; gap: var(--s2); padding-bottom: 2px; }
+  .course-list li { flex: none; }
+  .course-btn { min-width: 150px; }
+  .privacy { display: none; }
+  .cat-head { grid-template-columns: 1fr 92px 84px; }
+  .cat-head .mode, .cat-head .acts { grid-column: span 1; }
+}
+@media (max-width: 720px) {
+  .topbar { padding: var(--s2) var(--s4); gap: var(--s2); }
+  .topbar .btn { padding: 0 var(--s2); }
+  .save-state { display: none; }
+  .course-title { font-size: 21px; }
+  .items td.c-pct { display: none; }
+  .summary { grid-template-columns: 1fr; }
+  .stat + .stat { border-left: 0; border-top: 1px solid var(--line); }
+  .cat-head { grid-template-columns: 1fr 1fr; }
+  .cat-head .nm-wrap { grid-column: 1 / -1; }
+  .add-cat .row { grid-template-columns: 1fr 1fr; }
+  .add-cat .row .btn { grid-column: 1 / -1; justify-content: center; }
+  .items thead { display: none; }
+  .items, .items tbody, .items tr, .items td { display: block; width: 100%; }
+  .items tr { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+  .items tr:last-child { border-bottom: 0; }
+  .items td { border: 0; padding: 0 !important; width: auto !important; }
+  .items td.c-name { grid-column: 1 / 2; }
+  .items td.c-del { grid-column: 2; grid-row: 1; }
+  .items td.c-score { grid-column: 1 / -1; }
+  .items td.c-pct { grid-column: 1 / -1; text-align: left; }
+  .items td.c-what { grid-column: 1 / -1; }
+  .items td.c-pct:empty, .items td.c-what:empty { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+@media print {
+  .topbar, .sidebar, .cat-foot, .add-cat, .whatif-all, .btn.danger { display: none !important; }
+  .layout { display: block; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-5 3 3 5-6"/></svg>
+    Grade What-If
+  </div>
+  <div class="spacer"></div>
+  <div class="save-state" id="saveState" role="status"><span class="dot"></span><span id="saveText">Saved in this browser</span></div>
+  <button class="btn" id="exportBtn" type="button">
+    <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+    Export
+  </button>
+  <button class="btn" id="importBtn" type="button">
+    <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>
+    Import
+  </button>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Courses">
+    <h2>Courses</h2>
+    <ul class="course-list" id="courseList"></ul>
+    <button class="btn ghost" id="addCourseBtn" type="button">
+      <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Add course
+    </button>
+    <p class="privacy">Everything stays on this computer. Data is kept in this browser's local storage; use Export to save a backup file you can Import later.</p>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="askDlg" aria-labelledby="askMsg">
+  <p id="askMsg"></p>
+  <div class="dlg-actions">
+    <button class="btn" type="button" data-close="cancel">Cancel</button>
+    <button class="btn danger-solid" type="button" id="askOk" data-close="ok">Delete</button>
+  </div>
+</dialog>
+
+<dialog id="expDlg" aria-labelledby="expTitle">
+  <h2 id="expTitle">Export a backup</h2>
+  <p>Download saves a .json file. If download is blocked (as on a shared link), use Copy and paste the text into a note or a file you keep.</p>
+  <label class="sr-only" for="expText">Exported data</label>
+  <textarea class="field" id="expText" readonly></textarea>
+  <div class="dlg-actions">
+    <span class="hint" id="expMsg" role="status"></span>
+    <button class="btn" type="button" data-close="x">Close</button>
+    <button class="btn" type="button" id="expCopy">Copy</button>
+    <button class="btn primary" type="button" id="expDl">Download .json</button>
+  </div>
+</dialog>
+
+<dialog id="impDlg" aria-labelledby="impTitle">
+  <h2 id="impTitle">Import a backup</h2>
+  <p>Choose an exported .json file, or paste its text below. This replaces the courses currently on this page.</p>
+  <button class="btn" type="button" id="impPick">Choose file…</button>
+  <label class="sr-only" for="impText">Backup text</label>
+  <textarea class="field" id="impText" style="margin-top:12px" placeholder='{"app": "grade-what-if", ...}' spellcheck="false"></textarea>
+  <p class="dlg-err" id="impErr" role="alert"></p>
+  <div class="dlg-actions">
+    <button class="btn" type="button" data-close="x">Cancel</button>
+    <button class="btn primary" type="button" id="impGo">Import</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ---------- Constants ---------- */
+const STORAGE_KEY = "gradeWhatIf.v1";
+const DEFAULT_SCALE = [
+  { letter: "A", min: 93 }, { letter: "A-", min: 90 }, { letter: "B+", min: 87 },
+  { letter: "B", min: 83 }, { letter: "B-", min: 80 }, { letter: "C+", min: 77 },
+  { letter: "C", min: 73 }, { letter: "C-", min: 70 }, { letter: "D", min: 60 },
+  { letter: "F", min: 0 }
+];
+const QUICK_CATS = ["Assignments", "Quizzes", "Midterm", "Final"];
+
+/* ---------- State ---------- */
+let state = { version: 1, activeCourseId: null, courses: [] };
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+function newCourse(name) {
+  return { id: uid(), name: name || "New course", target: "A", targetCustom: 90,
+    scale: DEFAULT_SCALE.map(s => ({ ...s })), finalCatId: null, defaultWhatIf: 85, categories: [] };
+}
+function newCategory(name, weight) {
+  return { id: uid(), name, weight: Number(weight) || 0, drop: 0, mode: "points", items: [], pasteOpen: false };
+}
+function newItem(name, earned, possible, whatIf) {
+  return { id: uid(), name: name || "", earned: earned ?? null, possible: possible ?? 10, whatIf: whatIf ?? 85 };
+}
+const activeCourse = () => state.courses.find(c => c.id === state.activeCourseId) || null;
+
+/* ---------- Math (pure) ---------- */
+const isNum = v => typeof v === "number" && isFinite(v);
+const isGraded = it => isNum(it.earned);
+
+/* Category percentage (0–1+) or null when nothing counts.
+   opts.includeUpcoming: count upcoming items at their what-if %.
+   opts.forceUpcoming: number (0–1+) to use for every upcoming item instead. */
+function categoryScore(cat, opts = {}) {
+  const entries = [];
+  for (const it of cat.items) {
+    const p = Number(it.possible);
+    if (!isNum(p) || p <= 0) continue;
+    if (isGraded(it)) entries.push({ id: it.id, e: it.earned, p });
+    else if (opts.includeUpcoming) {
+      const f = isNum(opts.forceUpcoming) ? opts.forceUpcoming : (Number(it.whatIf) || 0) / 100;
+      entries.push({ id: it.id, e: f * p, p, upcoming: true });
+    }
+  }
+  if (!entries.length) return null;
+  const nDrop = Math.max(0, Math.min(Math.floor(cat.drop || 0), entries.length - 1));
+  const sorted = [...entries].sort((a, b) => a.e / a.p - b.e / b.p);
+  const dropped = new Set(sorted.slice(0, nDrop).map(x => x.id));
+  const kept = entries.filter(x => !dropped.has(x.id));
+  let pct;
+  if (cat.mode === "equal") pct = kept.reduce((s, x) => s + x.e / x.p, 0) / kept.length;
+  else pct = kept.reduce((s, x) => s + x.e, 0) / kept.reduce((s, x) => s + x.p, 0);
+  return { pct, dropped };
+}
+
+/* Course percentage (0–100) over categories that have counted work, re-normalised by their weights. */
+function courseGrade(course, opts = {}) {
+  let sum = 0, w = 0;
+  for (const cat of course.categories) {
+    const wt = Number(cat.weight) || 0;
+    if (wt <= 0) continue;
+    const o = { includeUpcoming: opts.includeUpcoming };
+    if (opts.finalPct != null && cat.id === course.finalCatId) o.forceUpcoming = opts.finalPct / 100;
+    const s = categoryScore(cat, o);
+    if (!s) continue;
+    sum += wt * s.pct; w += wt;
+  }
+  return w > 0 ? { pct: (sum / w) * 100, coveredWeight: w } : null;
+}
+
+function targetPct(course) {
+  if (course.target === "custom") return Number(course.targetCustom) || 0;
+  const row = course.scale.find(s => s.letter === course.target);
+  return row ? Number(row.min) : 90;
+}
+function letterFor(course, pct) {
+  if (!isNum(pct)) return "–";
+  const rows = [...course.scale].sort((a, b) => b.min - a.min);
+  const r = rows.find(s => pct + 1e-9 >= Number(s.min));
+  return r ? r.letter : rows[rows.length - 1]?.letter || "–";
+}
+
+/* Score needed on the final category's upcoming work to reach the target, holding other what-ifs. */
+function neededOnFinal(course) {
+  const cat = course.categories.find(c => c.id === course.finalCatId);
+  if (!cat) return { status: "nofinal" };
+  if (!(Number(cat.weight) > 0)) return { status: "noweight", cat };
+  const upcoming = cat.items.filter(it => !isGraded(it) && Number(it.possible) > 0);
+  if (!upcoming.length) return { status: cat.items.length ? "done" : "noitems", cat };
+  const T = targetPct(course);
+  const f = x => courseGrade(course, { includeUpcoming: true, finalPct: x })?.pct ?? 0;
+  const LO = 0, HI = 300;
+  if (f(LO) >= T - 1e-9) return { status: "secured", cat, target: T, floor: f(LO) };
+  if (f(HI) < T) return { status: "impossible", cat, target: T };
+  let lo = LO, hi = HI;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (f(m) >= T) hi = m; else lo = m; }
+  const pts = upcoming.reduce((s, it) => s + Number(it.possible), 0);
+  return { status: "need", cat, target: T, pct: hi, points: hi / 100 * pts, possible: pts };
+}
+
+/* Parse pasted scores. Accepts "Name  45 / 50", "Name, 45, 50", "Name\t45\t50", "Name  - / 50" (upcoming). */
+function parseScores(text) {
+  const out = [], skipped = [];
+  const lines = String(text).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const N = "(\\d+(?:\\.\\d+)?)";
+  const slash = new RegExp("(?:" + N + "|-+|–|—|_+)?\\s*/\\s*" + N + "(?!.*\\d\\s*/\\s*\\d)");
+  for (const line of lines) {
+    if (/^(name|assignment|title)\b/i.test(line) && !/\d/.test(line)) continue;
+    let m = line.match(slash), name, earned = null, possible;
+    if (m) {
+      possible = parseFloat(m[2]);
+      earned = m[1] != null ? parseFloat(m[1]) : null;
+      name = line.slice(0, m.index);
+    } else {
+      const parts = line.split(/\t|,|;|\s{2,}/).map(s => s.trim()).filter(Boolean);
+      const nums = [];
+      while (parts.length && /^-?\d+(\.\d+)?%?$/.test(parts[parts.length - 1])) nums.unshift(parts.pop());
+      if (nums.length >= 2) { earned = parseFloat(nums[0]); possible = parseFloat(nums[1]); name = parts.join(" "); }
+      else if (nums.length === 1 && /%$/.test(nums[0])) { earned = parseFloat(nums[0]); possible = 100; name = parts.join(" "); }
+      else { skipped.push(line); continue; }
+    }
+    name = (name || "").replace(/\b(due\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b.*$/i, "").replace(/[\t|:,;]+/g, " ").replace(/\s+/g, " ").replace(/\b(submitted|graded|ungraded|late|no submission)\b/ig, "").trim();
+    if (!isNum(possible) || possible <= 0) { skipped.push(line); continue; }
+    if (/no submission/i.test(line) && earned == null) earned = 0;
+    out.push({ name: name || "Item", earned, possible });
+  }
+  return { items: out, skipped };
+}
+
+/* ---------- Persistence ---------- */
+let saveTimer = null, storageOk = true;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serialize())); storageOk = true; }
+    catch { storageOk = false; }
+    renderSaveState();
+  }, 250);
+}
+function serialize() {
+  return { app: "grade-what-if", version: 1, exportedAt: new Date().toISOString(),
+    activeCourseId: state.activeCourseId,
+    courses: state.courses.map(c => ({ ...c, categories: c.categories.map(({ pasteOpen, pasteMsg, ...cat }) => cat) })) };
+}
+function sanitize(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.courses)) throw new Error("This file isn't a Grade What-If export (no courses list found).");
+  const num = (v, d) => (isNum(Number(v)) && v !== null && v !== "" ? Number(v) : d);
+  const str = (v, d) => (typeof v === "string" ? v.slice(0, 200) : d);
+  const courses = data.courses.map(c => {
+    const course = newCourse(str(c.name, "Course"));
+    course.id = str(c.id, uid());
+    course.target = str(c.target, "A");
+    course.targetCustom = num(c.targetCustom, 90);
+    course.defaultWhatIf = num(c.defaultWhatIf, 85);
+    if (Array.isArray(c.scale) && c.scale.length) course.scale = c.scale.map(s => ({ letter: str(s.letter, "?"), min: num(s.min, 0) }));
+    course.categories = (Array.isArray(c.categories) ? c.categories : []).map(k => {
+      const cat = newCategory(str(k.name, "Category"), num(k.weight, 0));
+      cat.id = str(k.id, uid()); cat.drop = Math.max(0, Math.floor(num(k.drop, 0)));
+      cat.mode = k.mode === "equal" ? "equal" : "points";
+      cat.items = (Array.isArray(k.items) ? k.items : []).map(i => {
+        const it = newItem(str(i.name, ""), i.earned == null || i.earned === "" ? null : num(i.earned, null), num(i.possible, 10), num(i.whatIf, 85));
+        it.id = str(i.id, uid()); return it;
+      });
+      return cat;
+    });
+    course.finalCatId = course.categories.some(k => k.id === c.finalCatId) ? c.finalCatId : null;
+    return course;
+  });
+  const active = courses.some(c => c.id === data.activeCourseId) ? data.activeCourseId : courses[0]?.id || null;
+  return { version: 1, activeCourseId: active, courses };
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = sanitize(JSON.parse(raw));
+  } catch { storageOk = false; }
+}
+
+/* ---------- DOM helpers ---------- */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (k === "checked" || k === "selected" || k === "disabled") el[k] = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>',
+  clip: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>',
+  alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'
+};
+function icon(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "i"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = ICONS[name]; return s;
+}
+const fmt = (v, d = 2) => (isNum(v) ? v.toFixed(d).replace(/\.?0+$/, m => (m.startsWith(".") ? "" : m)) : "–");
+const fmtPct = (v, d = 2) => (isNum(v) ? v.toFixed(d) + "%" : "–");
+const parseNum = s => { const t = String(s).trim(); if (t === "") return null; const n = Number(t); return isFinite(n) ? n : NaN; };
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+function renderSaveState() {
+  const el = document.getElementById("saveState");
+  el.classList.toggle("warn", !storageOk);
+  document.getElementById("saveText").textContent = storageOk ? "Saved in this browser" : "Browser storage blocked: use Export to keep your data";
+}
+
+/* ---------- Render ---------- */
+function commit(full = true) { save(); full ? render() : update(); }
+
+function render() {
+  renderSidebar();
+  const main = document.getElementById("main");
+  const focusKey = document.activeElement?.dataset?.key;
+  main.replaceChildren();
+  const course = activeCourse();
+  if (!course) { main.append(renderEmpty()); return; }
+  main.append(renderCourseHead(course), renderSummary(course), renderWeightNotice(course), renderWhatIfAll(course));
+  for (const cat of course.categories) main.append(renderCategory(course, cat));
+  main.append(renderAddCategory(course), renderSettings(course));
+  update();
+  if (focusKey) main.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+function renderSidebar() {
+  const list = document.getElementById("courseList");
+  list.replaceChildren(...state.courses.map(c => {
+    const g = courseGrade(c);
+    return h("li", null, h("button", { class: "course-btn", type: "button", "aria-current": String(c.id === state.activeCourseId),
+      onclick: () => { state.activeCourseId = c.id; commit(); } },
+      h("span", { class: "nm" }, c.name || "Untitled course"),
+      h("span", { class: "gr tnum", "data-course-grade": c.id }, g ? `${letterFor(c, g.pct)} · ${g.pct.toFixed(1)}%` : "–")));
+  }));
+}
+
+function renderEmpty() {
+  return h("section", { class: "empty" },
+    h("h1", null, "Work out what you need on the final"),
+    h("p", null, "Add a course, set up its weighted categories, then type or paste your scores. Drag the what-if sliders to see where your grade lands."),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", type: "button", onclick: addCourse }, icon("plus"), "Add your first course"),
+      h("button", { class: "btn", type: "button", onclick: loadExample }, "Try an example course")));
+}
+
+function renderCourseHead(course) {
+  const targetSel = h("select", { class: "field", id: "targetSel", onchange: e => { course.target = e.target.value; commit(); } },
+    ...course.scale.filter(s => s.min > 0).map(s => h("option", { value: s.letter, selected: course.target === s.letter }, `${s.letter} (${s.min}%)`)),
+    h("option", { value: "custom", selected: course.target === "custom" }, "Custom %"));
+  return h("div", { class: "course-head" },
+    h("div", { class: "title-wrap" },
+      h("label", { class: "sr-only", for: "courseName" }, "Course name"),
+      h("input", { class: "field quiet course-title", id: "courseName", "data-key": "courseName", value: course.name, autocomplete: "off",
+        oninput: e => { course.name = e.target.value; save(); renderSidebar(); } })),
+    h("div", { class: "ctl" }, h("label", { class: "lab", for: "targetSel" }, "Target grade"), targetSel),
+    course.target === "custom" ? h("div", { class: "ctl", style: "width:110px" },
+      h("label", { class: "lab", for: "targetCustom" }, "Target %"),
+      h("input", { class: "field", type: "number", id: "targetCustom", "data-key": "targetCustom", step: "any", value: course.targetCustom,
+        oninput: e => { const n = parseNum(e.target.value); if (isNum(n)) { course.targetCustom = n; commit(false); } } })) : null,
+    h("button", { class: "btn ghost danger del", type: "button", onclick: () => deleteCourse(course) }, icon("trash"), "Delete course"));
+}
+
+function renderSummary() {
+  return h("section", { class: "summary", "aria-label": "Grade summary" },
+    h("div", { class: "stat" },
+      h("div", { class: "k" }, "Current grade"),
+      h("div", { class: "v" }, h("span", { class: "big tnum", id: "curPct" }), h("span", { class: "letter", id: "curLetter" })),
+      h("div", { class: "sub", id: "curSub" })),
+    h("div", { class: "stat" },
+      h("div", { class: "k" }, "Projected with what-ifs"),
+      h("div", { class: "v" }, h("span", { class: "big tnum", id: "projPct" }), h("span", { class: "letter", id: "projLetter" })),
+      h("div", { class: "sub", id: "projSub" })),
+    h("div", { class: "stat need" },
+      h("div", { class: "k", id: "needLabel" }, "Needed on final"),
+      h("div", { class: "v" }, h("span", { class: "big tnum", id: "needPct" })),
+      h("div", { class: "sub", id: "needSub" })));
+}
+
+function renderWeightNotice(course) {
+  return h("div", { id: "weightNotice" });
+}
+
+function renderWhatIfAll(course) {
+  const out = h("output", { class: "tnum", id: "allOut", for: "allRange" }, course.defaultWhatIf + "%");
+  return h("div", { class: "whatif-all" },
+    h("div", { class: "txt" }, h("label", { for: "allRange" }, "Set every upcoming item to"), h("span", null, "Fine-tune each item with its own slider below.")),
+    h("div", { class: "ctl" },
+      h("input", { type: "range", id: "allRange", min: 0, max: 100, step: 1, value: course.defaultWhatIf, "data-key": "allRange",
+        oninput: e => {
+          const v = Number(e.target.value); course.defaultWhatIf = v; out.value = v + "%";
+          course.categories.forEach(cat => cat.items.forEach(it => { if (!isGraded(it)) it.whatIf = v; }));
+          document.querySelectorAll("[data-what]").forEach(el => { el.value = v; });
+          commit(false);
+        } }), out));
+}
+
+function renderCategory(course, cat) {
+  const isFinal = course.finalCatId === cat.id;
+  const k = cat.id;
+  const head = h("div", { class: "cat-head" },
+    h("div", { class: "nm-wrap" },
+      h("label", { class: "lab", for: "cn" + k }, isFinal ? h("span", { class: "final-tag" }, icon("flag"), "Final exam category") : "Category"),
+      h("input", { class: "field cat-name", id: "cn" + k, "data-key": "cn" + k, value: cat.name, autocomplete: "off",
+        oninput: e => { cat.name = e.target.value; save(); } })),
+    h("div", null, h("label", { class: "lab", for: "cw" + k }, "Weight %"),
+      h("input", { class: "field", type: "number", id: "cw" + k, "data-key": "cw" + k, min: 0, step: "any", value: cat.weight,
+        oninput: e => { const n = parseNum(e.target.value); e.target.classList.toggle("invalid", !isNum(n) || n < 0); if (isNum(n) && n >= 0) { cat.weight = n; commit(false); } } })),
+    h("div", null, h("label", { class: "lab", for: "cd" + k }, "Drop lowest"),
+      h("input", { class: "field", type: "number", id: "cd" + k, "data-key": "cd" + k, min: 0, step: 1, value: cat.drop,
+        oninput: e => { const n = parseNum(e.target.value); if (isNum(n) && n >= 0) { cat.drop = Math.floor(n); commit(false); } } })),
+    h("div", { class: "mode" }, h("label", { class: "lab", for: "cm" + k }, "Combine scores by"),
+      h("select", { class: "field", id: "cm" + k, onchange: e => { cat.mode = e.target.value; commit(false); } },
+        h("option", { value: "points", selected: cat.mode === "points" }, "Total points"),
+        h("option", { value: "equal", selected: cat.mode === "equal" }, "Equal weight each"))),
+    h("div", { class: "acts" },
+      h("button", { class: "btn icon ghost danger", type: "button", "aria-label": `Delete category ${cat.name}`, title: "Delete category",
+        onclick: async () => { if (cat.items.length && !(await ask(`Delete "${cat.name}" and its ${cat.items.length} item${cat.items.length === 1 ? "" : "s"}?`))) return;
+          course.categories = course.categories.filter(c => c !== cat); if (course.finalCatId === cat.id) course.finalCatId = null; commit(); } }, icon("trash"))));
+
+  const stats = h("div", { class: "cat-stats" },
+    h("span", null, "Current ", h("b", { class: "tnum", "data-cat-cur": k }, "–")),
+    h("span", null, "Projected ", h("b", { class: "tnum", "data-cat-proj": k }, "–")),
+    h("span", { "data-cat-contrib": k }));
+
+  let body;
+  if (!cat.items.length) body = h("div", { class: "empty-items" }, "No items yet. Add one, or paste scores from Gradescope.");
+  else body = h("table", { class: "items" },
+    h("thead", null, h("tr", null,
+      h("th", { scope: "col" }, "Item"), h("th", { scope: "col", class: "c-score" }, "Score / out of"),
+      h("th", { scope: "col", class: "c-pct" }, "%"), h("th", { scope: "col", class: "c-what" }, "What-if (blank score)"),
+      h("th", { scope: "col", class: "c-del" }, h("span", { class: "sr-only" }, "Remove")))),
+    h("tbody", null, ...cat.items.map(it => renderItem(course, cat, it))));
+
+  const foot = h("div", { class: "cat-foot" },
+    h("button", { class: "btn sm", type: "button", onclick: () => {
+      const n = cat.items.length + 1, base = cat.name.replace(/s$/i, "") || "Item";
+      const last = cat.items[cat.items.length - 1];
+      const it = newItem(`${base} ${n}`, null, last ? last.possible : (/final|midterm|exam/i.test(cat.name) ? 100 : 10), course.defaultWhatIf);
+      cat.items.push(it); commit();
+      document.querySelector(`[data-key="ie${it.id}"]`)?.focus();
+    } }, icon("plus"), "Add item"),
+    h("button", { class: "btn sm ghost", type: "button", "aria-expanded": String(!!cat.pasteOpen),
+      onclick: () => { cat.pasteOpen = !cat.pasteOpen; render(); if (cat.pasteOpen) document.getElementById("pa" + k)?.focus(); } }, icon("clip"), "Paste scores"));
+
+  const parts = [head, stats, body, foot];
+  if (cat.pasteOpen) {
+    const ta = h("textarea", { class: "field", id: "pa" + k, placeholder: "Homework 1\t9.5 / 10\nHomework 2\t8 / 10\nHomework 3\t- / 10", spellcheck: "false" });
+    const msg = h("span", { class: "msg" + (cat.pasteMsg ? " " + cat.pasteMsg.kind : ""), role: "status" }, cat.pasteMsg?.text || "");
+    parts.push(h("div", { class: "paste" },
+      h("label", { class: "lab", for: "pa" + k }, `Paste into ${cat.name || "this category"}`),
+      h("p", null, "One item per line. Copy rows from Gradescope (\"Name … 9.5 / 10.0\") or a spreadsheet (name, score, out of). A dash or blank score marks it upcoming."),
+      ta,
+      h("div", { class: "row" },
+        h("button", { class: "btn primary sm", type: "button", onclick: () => {
+          const { items, skipped } = parseScores(ta.value);
+          if (!items.length) { cat.pasteMsg = { kind: "err", text: "No scores found. Each line needs a score like 9 / 10 or name, 9, 10." }; render(); return; }
+          items.forEach(p => cat.items.push(newItem(p.name, p.earned, p.possible, course.defaultWhatIf)));
+          cat.pasteMsg = { kind: "ok", text: `Added ${items.length} item${items.length > 1 ? "s" : ""}` + (skipped.length ? `; skipped ${skipped.length} line${skipped.length > 1 ? "s" : ""} without a score.` : ".") };
+          commit();
+        } }, "Add these scores"),
+        h("button", { class: "btn sm ghost", type: "button", onclick: () => { cat.pasteOpen = false; cat.pasteMsg = null; render(); } }, "Close"),
+        msg)));
+  }
+  return h("section", { class: "cat", "aria-label": cat.name || "Category" }, ...parts);
+}
+
+function renderItem(course, cat, it) {
+  const graded = isGraded(it);
+  const id = it.id;
+  const earned = h("input", { class: "field", type: "number", step: "any", "data-key": "ie" + id, value: graded ? it.earned : "",
+    placeholder: "—", "aria-label": `${it.name || "Item"} score`,
+    oninput: e => {
+      const n = parseNum(e.target.value); const was = isGraded(it);
+      e.target.classList.toggle("invalid", Number.isNaN(n));
+      if (Number.isNaN(n)) return;
+      it.earned = n; save();
+      if (was !== isGraded(it)) render(); else update();
+    } });
+  const possible = h("input", { class: "field", type: "number", step: "any", min: 0, "data-key": "ip" + id, value: it.possible,
+    "aria-label": `${it.name || "Item"} points possible`,
+    oninput: e => { const n = parseNum(e.target.value); const bad = !isNum(n) || n <= 0; e.target.classList.toggle("invalid", bad); if (!bad) { it.possible = n; commit(false); } } });
+
+  let what = null;
+  if (!graded) {
+    const num = h("input", { class: "field", type: "number", min: 0, max: 150, step: "any", value: it.whatIf, "data-key": "wn" + id,
+      "aria-label": `${it.name || "Item"} what-if percent` });
+    const rng = h("input", { type: "range", min: 0, max: 100, step: 1, value: Math.min(100, it.whatIf), "data-key": "wr" + id, "data-what": "1",
+      "aria-label": `${it.name || "Item"} what-if slider` });
+    rng.addEventListener("input", () => { it.whatIf = Number(rng.value); num.value = rng.value; commit(false); });
+    num.addEventListener("input", () => { const n = parseNum(num.value); if (isNum(n) && n >= 0) { it.whatIf = n; rng.value = Math.min(100, n); commit(false); } });
+    num.dataset.what = "1";
+    what = h("div", { class: "what" }, rng, num, h("span", { class: "pct-sign" }, "%"), h("span", { "data-drop-slot": id }));
+  }
+
+  return h("tr", { class: "item-row", "data-item": id },
+    h("td", { class: "c-name" },
+      h("input", { class: "field quiet item-name", value: it.name, "data-key": "in" + id, "aria-label": "Item name", autocomplete: "off",
+        oninput: e => { it.name = e.target.value; save(); } })),
+    h("td", { class: "c-score" }, h("div", { class: "score-pair" }, earned, h("span", { class: "sl" }, "/"), possible)),
+    h("td", { class: "c-pct tnum pct-cell", "data-item-pct": id }),
+    h("td", { class: "c-what" }, what || h("span", { class: "muted", style: "font-size:13px" }, "Graded", h("span", { "data-drop-slot": id }))),
+    h("td", { class: "c-del" }, h("button", { class: "btn icon ghost danger sm", type: "button", "aria-label": `Remove ${it.name || "item"}`, title: "Remove item",
+      onclick: () => { cat.items = cat.items.filter(x => x !== it); commit(); } }, icon("trash"))));
+}
+
+function renderAddCategory(course) {
+  const name = h("input", { class: "field", id: "newCatName", placeholder: "e.g. Homework", autocomplete: "off" });
+  const weight = h("input", { class: "field", id: "newCatWeight", type: "number", min: 0, step: "any", placeholder: "%" });
+  const add = (n, w) => {
+    n = (n || "").trim(); if (!n) { name.focus(); name.classList.add("invalid"); return; }
+    const cat = newCategory(n, w);
+    course.categories.push(cat);
+    if (!course.finalCatId && /final/i.test(n)) course.finalCatId = cat.id;
+    commit();
+    document.getElementById("cw" + cat.id)?.focus();
+  };
+  const existing = new Set(course.categories.map(c => c.name.toLowerCase()));
+  const quick = QUICK_CATS.filter(q => !existing.has(q.toLowerCase()));
+  return h("section", { class: "add-cat" },
+    h("h3", null, course.categories.length ? "Add a category" : "Set up this course's weighted categories"),
+    h("form", { class: "row", onsubmit: e => { e.preventDefault(); add(name.value, parseNum(weight.value)); } },
+      h("div", null, h("label", { class: "lab", for: "newCatName" }, "Category name"), name),
+      h("div", null, h("label", { class: "lab", for: "newCatWeight" }, "Weight %"), weight),
+      h("button", { class: "btn primary", type: "submit" }, icon("plus"), "Add category")),
+    quick.length ? h("div", { class: "quick" }, "Quick add:", ...quick.map(q =>
+      h("button", { class: "btn sm", type: "button", onclick: () => add(q, parseNum(weight.value)) }, q))) : null);
+}
+
+function renderSettings(course) {
+  const finalSel = h("select", { class: "field", id: "finalSel", onchange: e => { course.finalCatId = e.target.value || null; commit(); } },
+    h("option", { value: "" }, "None"),
+    ...course.categories.map(c => h("option", { value: c.id, selected: course.finalCatId === c.id }, c.name || "Untitled")));
+  return h("details", { class: "settings", open: course._settingsOpen || null, ontoggle: e => { course._settingsOpen = e.target.open; } },
+    h("summary", null, icon("chev"), "Course settings: final exam category and grade cutoffs"),
+    h("div", { class: "settings-body" },
+      h("div", { class: "settings-row" },
+        h("div", null, h("label", { class: "lab", for: "finalSel" }, "Which category is the final exam?"), finalSel),
+        h("p", { class: "hint", style: "flex:1 1 260px" }, "The needed score is what the final category's blank items must average to hit your target, with every other upcoming item at its what-if value.")),
+      h("div", null,
+        h("label", { class: "lab" }, "Letter cutoffs (minimum %)"),
+        h("div", { class: "scale-grid" }, ...course.scale.map((s, i) => h("div", { class: "cell" },
+          h("span", null, s.letter),
+          h("input", { class: "field", type: "number", step: "any", value: s.min, "data-key": "sc" + i, "aria-label": `${s.letter} minimum percent`,
+            oninput: e => { const n = parseNum(e.target.value); if (isNum(n)) { s.min = n; commit(false); renderSidebar(); } } })))),
+        h("button", { class: "btn sm ghost", type: "button", style: "margin-top:8px",
+          onclick: () => { course.scale = DEFAULT_SCALE.map(s => ({ ...s })); commit(); } }, "Reset to standard +/- scale"))));
+}
+
+/* Recompute derived numbers without rebuilding inputs (keeps focus and slider drag). */
+function update() {
+  const course = activeCourse(); if (!course) return;
+  const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+  const cur = courseGrade(course);
+  const proj = courseGrade(course, { includeUpcoming: true });
+  const totalW = course.categories.reduce((s, c) => s + (Number(c.weight) || 0), 0);
+
+  set("curPct", cur ? fmtPct(cur.pct) : "–");
+  set("curLetter", cur ? letterFor(course, cur.pct) : "No grades");
+  document.getElementById("curLetter").hidden = !cur;
+  set("curSub", cur ? `From graded work in categories worth ${fmt(cur.coveredWeight)}% of the course` : "Enter a score to see your current grade");
+  set("projPct", proj ? fmtPct(proj.pct) : "–");
+  set("projLetter", proj ? letterFor(course, proj.pct) : "");
+  document.getElementById("projLetter").hidden = !proj;
+  set("projSub", proj ? (proj.coveredWeight + 1e-9 < totalW ? `Covers ${fmt(proj.coveredWeight)}% of ${fmt(totalW)}%. Add items to empty categories.` : "If upcoming work lands at the slider values") : "Add items to project a final grade");
+
+  const need = neededOnFinal(course);
+  const T = targetPct(course);
+  const tLabel = course.target === "custom" ? `${fmt(T)}%` : `${course.target} (${fmt(T)}%)`;
+  const np = document.getElementById("needPct"); np.className = "big tnum";
+  set("needLabel", `Needed on ${need.cat?.name || "final"} for ${tLabel}`);
+  switch (need.status) {
+    case "nofinal": set("needPct", "–"); set("needSub", course.categories.length ? "Pick the final exam category in Course settings below." : "Add a Final category to see this."); break;
+    case "noweight": set("needPct", "–"); set("needSub", "Give the final category a weight."); break;
+    case "noitems": set("needPct", "–"); set("needSub", `Add the exam as an item in ${need.cat.name} and leave its score blank.`); break;
+    case "done": set("needPct", "Graded"); set("needSub", "Every item in the final category has a score."); break;
+    case "secured": np.classList.add("safe"); set("needPct", "0%"); set("needSub", `Already secured: a 0 still leaves ${fmtPct(need.floor)}.`); break;
+    case "impossible": np.classList.add("over"); set("needPct", "Out of reach"); set("needSub", "Not reachable even at 300% on the final. Try a lower target or raise the what-ifs."); break;
+    case "need":
+      if (need.pct > 100) np.classList.add("over");
+      set("needPct", fmtPct(need.pct));
+      set("needSub", (need.pct > 100 ? "Above 100%: only reachable with extra credit. " : "") + `About ${fmt(need.points, 1)} of ${fmt(need.possible)} points.`);
+      break;
+  }
+
+  // Weight notice
+  const wn = document.getElementById("weightNotice");
+  if (wn) {
+    wn.replaceChildren();
+    if (course.categories.length && Math.abs(totalW - 100) > 0.001)
+      wn.append(h("div", { class: "notice warn", role: "status" }, icon("alert"),
+        h("span", null, `Category weights add up to ${fmt(totalW)}%, not 100%. Grades are scaled by the weights you entered, so check them against the syllabus.`)));
+  }
+
+  // Per-category + per-item
+  for (const cat of course.categories) {
+    const c = categoryScore(cat), p = categoryScore(cat, { includeUpcoming: true });
+    document.querySelectorAll(`[data-cat-cur="${cat.id}"]`).forEach(el => el.textContent = c ? fmtPct(c.pct * 100) : "–");
+    document.querySelectorAll(`[data-cat-proj="${cat.id}"]`).forEach(el => el.textContent = p ? fmtPct(p.pct * 100) : "–");
+    const contrib = document.querySelector(`[data-cat-contrib="${cat.id}"]`);
+    if (contrib) contrib.textContent = p && totalW > 0 ? `Worth ${fmt(Number(cat.weight) * p.pct, 2)} of ${fmt(Number(cat.weight))} weight points (projected)` : "";
+    for (const it of cat.items) {
+      const cell = document.querySelector(`[data-item-pct="${it.id}"]`); if (!cell) continue;
+      const row = cell.closest("tr");
+      const graded = isGraded(it), pp = Number(it.possible);
+      const pct = graded && pp > 0 ? it.earned / pp * 100 : (!graded ? Number(it.whatIf) : null);
+      const dropped = p?.dropped.has(it.id);
+      row.classList.toggle("dropped", !!dropped);
+      cell.replaceChildren(isNum(pct) ? (graded ? fmt(pct, 1) + "%" : h("span", { class: "muted" }, fmt(pct, 1) + "%")) : "–");
+      const slot = document.querySelector(`[data-drop-slot="${it.id}"]`);
+      if (slot) slot.replaceChildren(dropped ? h("span", { class: "tag drop", title: "Dropped as one of the lowest scores" }, "Dropped") : "");
+    }
+  }
+  // Sidebar grades
+  for (const c of state.courses) {
+    const el = document.querySelector(`[data-course-grade="${c.id}"]`);
+    const g = courseGrade(c); if (el) el.textContent = g ? `${letterFor(c, g.pct)} · ${g.pct.toFixed(1)}%` : "–";
+  }
+}
+
+/* ---------- Actions ---------- */
+function addCourse() {
+  const c = newCourse(`Course ${state.courses.length + 1}`);
+  state.courses.push(c); state.activeCourseId = c.id; commit();
+  const t = document.getElementById("courseName"); t?.focus(); t?.select();
+}
+function ask(message, okLabel = "Delete") {
+  const d = document.getElementById("askDlg");
+  document.getElementById("askMsg").textContent = message;
+  document.getElementById("askOk").textContent = okLabel;
+  d.returnValue = "";
+  return new Promise(res => {
+    d.addEventListener("close", () => res(d.returnValue === "ok"), { once: true });
+    d.showModal();
+  });
+}
+document.querySelectorAll("dialog [data-close]").forEach(b =>
+  b.addEventListener("click", () => b.closest("dialog").close(b.dataset.close)));
+
+async function deleteCourse(course) {
+  if (!(await ask(`Delete "${course.name}" and all its scores? Export first if you want a backup.`))) return;
+  state.courses = state.courses.filter(c => c !== course);
+  state.activeCourseId = state.courses[0]?.id || null; commit(); toast("Course deleted");
+}
+function loadExample() {
+  const c = newCourse("Example: Intro to Machine Learning");
+  c.target = "B+";
+  const A = newCategory("Assignments", 40); A.drop = 1;
+  A.items = [newItem("HW 1", 18, 20), newItem("HW 2", 15, 20), newItem("HW 3", 20, 20), newItem("HW 4", 12, 20), newItem("HW 5", null, 20, 90)];
+  const Q = newCategory("Quizzes", 10); Q.drop = 2; Q.mode = "equal";
+  Q.items = [9, 7, 10, 6, 8].map((s, i) => newItem(`Quiz ${i + 1}`, s, 10));
+  const M = newCategory("Midterm", 20); M.items = [newItem("Midterm exam", 41, 50)];
+  const F = newCategory("Final", 30); F.items = [newItem("Final exam", null, 100, 85)];
+  c.categories = [A, Q, M, F]; c.finalCatId = F.id;
+  state.courses.push(c); state.activeCourseId = c.id; commit();
+}
+function localDate() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function openExport() {
+  document.getElementById("expText").value = JSON.stringify(serialize(), null, 2);
+  document.getElementById("expMsg").textContent = "";
+  document.getElementById("expDlg").showModal();
+}
+/* On a hosted claude.ai page, downloads go through the host's save prompt. Opened as a local file, there is no host. */
+let hostDownloads = null;
+try { if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { hostDownloads = d; }, () => {}); } catch {}
+
+async function downloadExport() {
+  const msg = document.getElementById("expMsg");
+  if (hostDownloads) {
+    try { await hostDownloads.save({ filename: `grades-${localDate()}.json`, data: document.getElementById("expText").value }); msg.textContent = "Saved."; }
+    catch (e) { msg.textContent = e && e.code === "declined" ? "Download cancelled." : "Download isn't available here. Use Copy instead."; }
+    return;
+  }
+  try {
+    const blob = new Blob([document.getElementById("expText").value], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `grades-${localDate()}.json`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    document.getElementById("expMsg").textContent = "Download started. If nothing saved, use Copy.";
+  } catch { document.getElementById("expMsg").textContent = "Download is blocked here. Use Copy instead."; }
+}
+async function copyExport() {
+  const ta = document.getElementById("expText"), msg = document.getElementById("expMsg");
+  try { await navigator.clipboard.writeText(ta.value); msg.textContent = "Copied. Paste it somewhere safe."; }
+  catch {
+    ta.focus(); ta.select();
+    try { msg.textContent = document.execCommand("copy") ? "Copied. Paste it somewhere safe." : "Text selected: press Ctrl/Cmd+C to copy."; }
+    catch { msg.textContent = "Text selected: press Ctrl/Cmd+C to copy."; }
+  }
+}
+function openImport() {
+  document.getElementById("impText").value = "";
+  document.getElementById("impErr").textContent = "";
+  document.getElementById("impDlg").showModal();
+}
+function runImport() {
+  const err = document.getElementById("impErr"), raw = document.getElementById("impText").value.trim();
+  err.style.color = "";
+  if (!raw) { err.textContent = "Choose a file or paste your backup text first."; return; }
+  try {
+    const next = sanitize(JSON.parse(raw));
+    state = next; commit();
+    document.getElementById("impDlg").close();
+    toast(`Imported ${next.courses.length} course${next.courses.length === 1 ? "" : "s"}`);
+  } catch (e) { err.textContent = "Couldn't import that. " + (e instanceof SyntaxError ? "The text isn't valid JSON; paste the whole export." : e.message); }
+}
+
+document.getElementById("addCourseBtn").addEventListener("click", addCourse);
+document.getElementById("exportBtn").addEventListener("click", openExport);
+document.getElementById("expDl").addEventListener("click", downloadExport);
+document.getElementById("expCopy").addEventListener("click", copyExport);
+document.getElementById("importBtn").addEventListener("click", openImport);
+document.getElementById("impPick").addEventListener("click", () => document.getElementById("importFile").click());
+document.getElementById("impGo").addEventListener("click", runImport);
+document.getElementById("importFile").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { document.getElementById("impText").value = r.result; const m = document.getElementById("impErr"); m.style.color = "var(--good)"; m.textContent = `Loaded "${f.name}". Click Import to use it.`; };
+  r.onerror = () => { document.getElementById("impErr").textContent = "Couldn't read that file."; };
+  r.readAsText(f);
+});
+
+load();
+render();
+renderSaveState();
+</script>
+</body>
+</html>
