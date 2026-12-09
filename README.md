@@ -1,6 +1,6 @@
 # Grade What-If
 
-**Live:** https://2004hrishikesh.github.io/grade-what-if/
+**Live:** https://gradewhatif.github.io/grade-what-if/
 
 A private, single-file grade calculator. Add your courses and weighted categories, type or paste your scores, and see:
 
